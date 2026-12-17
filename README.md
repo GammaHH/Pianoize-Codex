@@ -4,6 +4,21 @@
 
 # pianoize
 
+## Codex checkout support
+
+在可信任且已授權的 checkout 中，Codex 可探索 `.agents/skills/pianoize/SKILL.md`。
+使用技能選單中的 `pianoize:pianoize`，或明確要求讀取該 Skill。
+入口可分流至原有的歌曲準備、人聲編曲、器樂轉錄、翻奏編曲與影片流程。
+編曲需要可用的原生子代理，請依 Skill 將主會話與 Arranger 分開。
+以 `work/<song>/notes.md` 和 `score.txt` 保留狀態，修訂時優先續用原代理，
+失聯時讀取 Dispatch 後派新代理。仍需人工聽審與明確核准。
+
+安裝依賴前先閱讀 [整合說明](docs/CODEX_INTEGRATION_IMPLEMENTATION.md)、
+[Windows 限制](docs/WINDOWS_COMPATIBILITY_REPORT.md) 與
+[Phase 3 驗證範圍](docs/PHASE_3_HANDOFF.md)。
+本輪驗證為合成 MIDI，完整轉錄及影片工具仍有未驗部分。
+原有 Claude Code 使用方式如下。
+
 **Turn any song into a two-hand piano arrangement, played as falling notes.**
 
 pianoize is a [Claude Code](https://claude.com/claude-code) plugin and a Python CLI. Give it a YouTube link or an audio file: it transcribes the song on your own machine, Claude writes a piano arrangement for two hands bar by bar, and pianoize builds it into MIDI, checks it, and renders it as audio and as a Synthesia-style falling-notes video. The recording never leaves your computer, and by default every model it runs on your machine is MIT-licensed, so nothing you make carries a model's license terms.

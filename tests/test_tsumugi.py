@@ -27,6 +27,7 @@ def clean_env(monkeypatch, tmp_path):
     ):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "user"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "user"))
 
 
 def test_home_prefers_pianoize_home(monkeypatch, tmp_path):
@@ -533,7 +534,7 @@ def test_generate_returns_the_cover(fake_install, monkeypatch, tmp_path):
 
 
 def test_generate_names_the_cover_it_did_not_write(fake_install, tmp_path):
-    fake_install.install.cover_python.write_text("#!/bin/sh\necho 'no cover'\n")
+    fake_install.install.cover_python.write_text(f"#!{sys.executable}\nprint('no cover')\n")
     expected = tmp_path / "cover" / "source_ch0_0.mid"
 
     with pytest.raises(tsumugi.TsumugiError, match=re.escape(f"wrote no {expected}")):
@@ -607,7 +608,7 @@ def test_a_failing_splitter_names_its_error_and_its_log(fake_install, tmp_path):
 
 
 def test_measure_names_a_stem_the_splitter_did_not_write(fake_install, tmp_path):
-    fake_install.install.tsumugi_python.write_text("#!/bin/sh\necho 'separated'\n")
+    fake_install.install.tsumugi_python.write_text(f"#!{sys.executable}\nprint('separated')\n")
     log = tmp_path / "stems.log"
 
     with pytest.raises(tsumugi.TsumugiError) as info:
@@ -642,5 +643,5 @@ def test_an_interrupted_transcribe_stops_the_worker(
         tsumugi.transcribe(fake_install.install, _wav(tmp_path), tmp_path / "source.mid", log)
 
     [proc] = interrupt_after_started
-    assert proc.returncode == -signal.SIGTERM
+    assert proc.returncode == (1 if os.name == "nt" else -signal.SIGTERM)
     assert log.read_text(encoding="utf-8").splitlines() == ["started"]

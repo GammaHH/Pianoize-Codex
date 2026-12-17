@@ -206,6 +206,28 @@ def fake_fluidsynth(monkeypatch, synth) -> FakeFluidSynth:
     return fake
 
 
+@pytest.fixture(autouse=True)
+def windows_fixture_scripts(request, monkeypatch):
+    """Windows has no shebang loader. Launch only our temporary Python scripts."""
+    if os.name != "nt" or request.module.__name__ not in {
+        "test_prepare", "test_tsumugi", "test_video", "test_serve",
+    } or "tmp_path" not in request.fixturenames:
+        return
+    root = request.getfixturevalue("tmp_path")
+    original = subprocess.Popen
+
+    def launch(args, *rest, **kwargs):
+        if isinstance(args, (list, tuple)):
+            path = Path(args[0])
+            if path.is_relative_to(root) and path.is_file():
+                with path.open("rb") as stream:
+                    if stream.read(2) == b"#!":
+                        args = [sys.executable, *args]
+        return original(args, *rest, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+
+
 # The fake programs' shared start: append the call to the log, as a JSON line, so calls from
 # every fake stay in one order. `env` holds the variables the model runs set.
 _LOG_CALL = """import json, os, shutil, sys
@@ -236,7 +258,7 @@ class FakePython:
 
     def calls(self) -> list[list[str]]:
         """Every fake program's argv in order, the program named by its file name."""
-        return [[Path(r["argv"][0]).name, *r["argv"][1:]] for r in self.records()]
+        return [[Path(r["argv"][0]).name.removesuffix(".exe").removesuffix(".EXE"), *r["argv"][1:]] for r in self.records()]
 
 
 @pytest.fixture
@@ -471,9 +493,9 @@ elif args[0] != "checkout":
 if "VIRTUAL_ENV" in os.environ:
     sys.exit("fake uv: VIRTUAL_ENV is set")
 if args[0] == "sync":
-    python = Path.cwd() / ".venv" / "bin" / "python"
+    python = Path.cwd() / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 elif args[0] == "venv":
-    python = Path(args[-1]) / "bin" / "python"
+    python = Path(args[-1]) / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 elif args[:2] == ["pip", "install"]:
     python = None
 else:
@@ -483,7 +505,7 @@ if python is not None:
     shutil.copy({str(fake_python.path)!r}, python)
 """
     for name, body in (("git", git), ("uv", uv)):
-        script = bin_dir / name
+        script = bin_dir / (name + ".exe" if os.name == "nt" else name)
         script.write_text(f"#!{sys.executable}\n" + log_call + body, encoding="utf-8")
         script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")

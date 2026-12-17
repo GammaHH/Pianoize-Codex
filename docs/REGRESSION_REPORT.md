@@ -1,0 +1,61 @@
+# Phase 3 回歸報告
+
+2026-12-17 恢復時沿用有效證據。HEAD 38d73c18b856c9a030140fe6e37a84cae580ddd4，codex/native-integration。先前未提交改動均為同一任務所有，未重設。這些測試認證的是未提交工作樹，不是乾淨 HEAD。
+
+| 階段 | Python | Viewer |
+|---|---|---|
+| Windows 原始基線 | 888 passed、97 failed、4 skipped、2 deselected | 59 passed |
+| 針對性原始修補 | signal 測試 1 failed；平台替身修補後 144 passed、3 failed、3 skipped | 沿用 |
+| 最後針對性 | 4 passed、128 deselected；新增 portable MIDI 3 passed | 沿用 |
+| 原先完整回歸 | 988 passed、4 skipped、2 deselected，102.39 秒，exit 0 | 59 passed、0 failed，exit 0 |
+| 使用者指定的補充 Python 日誌 | 988 passed、4 skipped、2 deselected，62.40 秒 | 指定 phase3-viewer.log 不存在，採用上一列原始記錄 |
+
+原始記錄在 work/p2-20261216-232911/。pytest-20261216-233527980.out 是原始失敗，port-20261217-001505578.out 為中間結果，fix-20261217-001659673.out、midi-20261217-001800158.out 為針對性結果。full-20261217-001841576.out 與 p3viewer-20261217-002032485.out 各有 .err、.status、.invocation。指定的 work/phase3-regression.log 是補充證據，無配套 exit-code 檔，故同時保留先前有完成與退出碼的紀錄。
+
+恢復時檢視修改內容、時間、測試數量與原上下文，未見測試輸入自完整回歸後改動。原始記錄沒有當時的檔案雜湊 manifest，不能提供密碼學方式的歷史對應。現在的 work/phase3-evidence-current-inputs.csv 僅保存恢復時的輸入指紋，不能倒推成當時的指紋。這輪只新增文件、README 說明及分類表，未重跑完整測試。
+
+## 跳過與未選取
+
+- test_render.py 一項需要 FluidSynth 與 PIANOIZE_SOUNDFONT。
+- test_video.py 兩項需要 node、ffmpeg、ffprobe、Chrome 及 playwright-core。
+- test_video.py 一項需要 FluidSynth 與 PIANOIZE_SOUNDFONT。
+- 兩項 tsumugi 模型環境測試依上游預設 -m "not tsumugi" 未選取。
+- 沒有新增 skip、xfail 或刪除原斷言。
+
+WSL Ubuntu-24.04 探測到 python3，但 import pytest,mido,verovio 因缺 pytest 停止。POSIX 完整回歸 NOT RUN。沒有建立另一套依賴環境。Claude 真實會話、轉錄、影片與人工聽審 NOT RUN。
+
+## 原有命令與環境
+
+Python 前景命令為 work/p2-20261216-232911/tools/bin/uv.exe run --python C:/Users/Owner/AppData/Local/Programs/Python/Python312/python.exe --frozen --extra dev pytest -rs。當時 UV_PROJECT_ENVIRONMENT、UV_CACHE_DIR 指向同一 work/ 下的 venv、cache，UV_PYTHON_DOWNLOADS=never。Viewer 從 viewer/ 以 cmd.exe /d /s /c 呼叫系統 npm.cmd test，stdout/stderr 分開保存。
+
+若使用者需要重新認證，下面是完整手動 PowerShell 命令。這輪不需要重跑；若往後程式、測試或依賴有變更再使用。每個程序等待完成才執行下一個，輸出目錄不能重用。
+
+```powershell
+Set-Location -LiteralPath D:/Pianoize-Codex
+$ErrorActionPreference = 'Stop'
+$stamp = Get-Date -Format yyyyMMdd-HHmmss
+$evidence = Join-Path (Get-Location) "work/manual-phase3-$stamp"
+if (Test-Path -LiteralPath $evidence) { throw 'Evidence path already exists' }
+New-Item -ItemType Directory -Path $evidence | Out-Null
+$python = (Get-Item -LiteralPath .venv/Scripts/python.exe).FullName
+$npm = (Get-Item -LiteralPath 'C:/Program Files/nodejs/npm.cmd').FullName
+$commandShell = (Get-Item -LiteralPath $env:ComSpec).FullName
+$env:PYTHONUTF8 = '1'
+$pythonExit = $null
+"Executable=$python Arguments=-m pytest -rs" | Set-Content "$evidence/python.invocation"
+$pythonRun = Start-Process -FilePath $python -ArgumentList '-m pytest -rs' -WorkingDirectory (Get-Location).Path -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$evidence/python.out" -RedirectStandardError "$evidence/python.err"
+if (-not $pythonRun.HasExited) { throw 'Python not completed' }
+$pythonExit = $pythonRun.ExitCode
+"Completed=True Exit=$pythonExit" | Set-Content "$evidence/python.status"
+$viewerExit = $null
+$npmLine = '/d /s /c ""' + $npm + '" test"'
+"Executable=$commandShell Arguments=$npmLine" | Set-Content "$evidence/viewer.invocation"
+$viewerRun = Start-Process -FilePath $commandShell -ArgumentList $npmLine -WorkingDirectory (Resolve-Path viewer).Path -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$evidence/viewer.out" -RedirectStandardError "$evidence/viewer.err"
+if (-not $viewerRun.HasExited) { throw 'Viewer not completed' }
+$viewerExit = $viewerRun.ExitCode
+"Completed=True Exit=$viewerExit" | Set-Content "$evidence/viewer.status"
+Get-Content "$evidence/python.out" -Tail 8
+Get-Content "$evidence/viewer.out" -Tail 8
+```
+
+97 項初始失敗逐項見 [分類表](PHASE_3_FAILURE_CLASSIFICATION.csv)。10 項保留 Unresolved 的根因，不以全套通過代替獨立歸因。沒有觀察到額外已確認的上游音樂引擎缺陷。

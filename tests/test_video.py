@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import shlex
 import shutil
 import struct
 import subprocess
@@ -570,7 +571,8 @@ def test_render_video_refuses_a_score_that_is_not_playable(scored, inputs):
     score = inputs["midi"].parent / "score.txt"
     assert error == (
         f"error: {score}: the sheet needs a playable score, and the check finds 7 problems; "
-        f"see pianoize check-arrangement {score} --cover {inputs['midi']}"
+        f"see pianoize check-arrangement {shlex.quote(str(score))} "
+        f"--cover {shlex.quote(str(inputs['midi']))}"
     )
     assert len(shown) == 5
     # As the check prints it.
@@ -716,7 +718,13 @@ def test_encode_names_an_ffmpeg_that_dies_without_hanging(tmp_path):
     node = """
 import os, signal, sys, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)  # as under Playwright: only a failed write ends it
-signal.alarm(10)  # so a hang fails the test instead of stalling the suite
+if hasattr(signal, "alarm"):
+    signal.alarm(10)
+else:
+    import threading
+    timer = threading.Timer(10, os._exit, args=(2,))
+    timer.daemon = True
+    timer.start()
 try:
     sys.stdout.buffer.write(bytes(1_000_000))
     sys.stdout.flush()

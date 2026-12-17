@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import tempfile
 from pathlib import Path
@@ -76,7 +77,7 @@ def _read(
         message = (
             f"{sheet_path}: the sheet needs a playable score, and the check finds "
             f"{len(flagged)} problems; see pianoize check-arrangement "
-            f"{shlex.quote(str(sheet_path))} --cover {shlex.quote(str(midi_path))}"
+            f"{_quote_path(sheet_path)} --cover {_quote_path(midi_path)}"
         )
         raise _fail("\n".join([message, *shown]))
     try:
@@ -231,3 +232,9 @@ def render_video(
     typer.echo(f"frames: {moments.frames}")
     typer.echo(f"length: {moments.end:.1f} s")
     typer.echo(f"thumbnail: {video.thumbnail_path(out)}")
+
+
+def _quote_path(path: Path) -> str:
+    if os.name == "nt":
+        return "'" + str(path).replace("'", "''") + "'"
+    return shlex.quote(str(path))

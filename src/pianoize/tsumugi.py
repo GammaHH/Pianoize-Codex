@@ -217,7 +217,7 @@ class Install:
 
     @property
     def tsumugi_python(self) -> Path:
-        return self.tsumugi_dir / ".venv" / "bin" / "python"
+        return self.tsumugi_dir / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
     @property
     def cover_dir(self) -> Path:
@@ -229,7 +229,7 @@ class Install:
 
     @property
     def cover_python(self) -> Path:
-        return self.home / "tsumugi-piano-cover.venv" / "bin" / "python"
+        return self.home / "tsumugi-piano-cover.venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
     @property
     def worker(self) -> Path:
@@ -321,14 +321,22 @@ def _call(argv: list[str], cwd: Path | None = None, extra: Mapping[str, str] | N
     # own venv, and uv's project commands such as `uv sync` warn that it doesn't match.
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     env.update(extra or {})
+    display = argv[:2]
+    if os.name == "nt":
+        env["PYTHONIOENCODING"] = "utf-8"
+        display = [Path(argv[0]).stem, *argv[1:2]]
     try:
-        done = subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=subprocess.PIPE, text=True)
+        done = subprocess.run(
+            argv, cwd=cwd, env=env, check=True, stdout=subprocess.PIPE, text=True,
+            encoding="utf-8" if os.name == "nt" else None,
+            errors="replace" if os.name == "nt" else None,
+        )
     except subprocess.CalledProcessError as exc:
         raise TsumugiError(
-            f"{shlex.join(argv[:2])} failed with exit code {exc.returncode}; see the output above"
+            f"{shlex.join(display)} failed with exit code {exc.returncode}; see the output above"
         ) from exc
     except OSError as exc:
-        raise TsumugiError(f"cannot run {shlex.join(argv[:2])}: {exc}") from exc
+        raise TsumugiError(f"cannot run {shlex.join(display)}: {exc}") from exc
     return done.stdout
 
 
@@ -493,7 +501,7 @@ def _run(
             proc = subprocess.Popen(
                 argv,
                 cwd=cwd,
-                env={**env, "PYTHONUNBUFFERED": "1"},
+                env={**env, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"},
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
