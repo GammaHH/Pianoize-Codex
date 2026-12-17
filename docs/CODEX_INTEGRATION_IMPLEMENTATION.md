@@ -6,6 +6,8 @@
 |---|---|
 | 準備音訊 | prepare-song |
 | 有人聲旋律的雙手譜 | arrange-vocal |
+| 人聲歌曲明確要求雙手可彈 | arrange-transcription，playable |
+| 人聲歌曲明確要求 Full arrangement | arrange-transcription，full |
 | 純器樂轉錄 | arrange-transcription |
 | 鋼琴翻奏 MIDI | arrange-cover |
 | 已核准的瀑布流影片 | make-video |
@@ -23,3 +25,20 @@ route3 新代理初始 catalog 已列出 pianoize:pianoize，讀取後五項路�
 原始 arranger 禁止其他歌曲、無關修改與記憶使用，入口另禁止網路。這些是指令限制，不構成強制沙箱隔離。音訊本地處理，但音符和文字會進入託管模型。
 
 完整主會話重啟 NOT RUN。失聯時按 notes.md 的 Dispatch、score.txt 派新代理已驗。修訂與人工核准狀態見 [合成驗證](SYNTHETIC_MIDI_VALIDATION.md)。Claude manifest、五份 Skill 與 arranger 原文無修改，原測試通過。真正 Claude 會話執行 NOT RUN。
+
+## 工具介面的版本界線
+
+本節補充前述歷史紀錄。原始證據為 CODEX_RUNTIME_CAPABILITY_PROBE.md 的 A／B 環境，版本盤點見 ENVIRONMENT_INVENTORY.md。A 是 2026-12-16–17 Desktop 會話，當時安裝 Desktop 26.1212.4238.0，內附 CLI 實際回報 0.178.0-alpha.5。collaboration 工具沒有獨立版本號，不能把 CLI 版本當作工具 API 版本。B 為 npm CLI 0.178.0 的獨立 App Server。
+
+| 標籤 | 證據範圍 |
+|---|---|
+| DOCUMENTED | 官方 Skills 探索與原生子代理概念，參考原始探測中的官方文件，未據此認證內部工具名稱 |
+| RUNTIME VERIFIED | A 的 spawn_agent、send_message、followup_task、fork_turns=none 與續派／檔案恢復。B 的 skills/list，僅限該次環境 |
+| BLOCKED | 具名 Custom Agent 探索與角色選取，信任限制和可見工具參數均有缺口 |
+| UNVERIFIED | 完整主會話重啟、其他版本同名工具支援、長期相容性與穩定公開 API 保證 |
+
+上述工具名稱與 fork_turns 參數是特定會話探測到的介面，沒有穩定公開 API 的保證。新版環境需先核對實際工具。適配器保留派工失敗即停止及 notes.md／score.txt 檔案恢復。前文唯讀沙箱描述屬當時快照，不能推定當前權限。
+
+依上游描述，明確 cover 請求優先。人聲歌曲要求雙手可彈或 Full 時採 arrange-transcription，分別用 playable、full；其餘預設人聲路徑仍為 arrange-vocal。真正模糊時才詢問使用者。
+
+Duet 審查時的 OpenAI 官方文件沒有記載 spawn_agent、send_message、followup_task 和 fork_turns 這些精確介面名稱。DOCUMENTED 標籤只適用官方概念，不能延伸為上述名稱的公開 API 承諾。

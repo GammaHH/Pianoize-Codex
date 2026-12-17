@@ -17,11 +17,28 @@ Use this checkout for CLAUDE_PLUGIN_ROOT. Never require Claude or its plugin.
 - Audio or URL preparation → prepare-song. Keep audio local. Obtain explicit
   consent for optional non-commercial weights. Explain that text and notes
   supplied to a hosted model can leave the machine.
-- Explicit cover MIDI → arrange-cover. Sung source with melody → arrange-vocal.
+- Explicit cover MIDI → arrange-cover.
+- For sung songs explicitly requested as human-playable by both hands, use
+  arrange-transcription in playable mode. For sung songs explicitly requested
+  as a full arrangement, use arrange-transcription in full mode.
+- Otherwise sung source with melody → arrange-vocal.
   Instrumental or explicit transcription → arrange-transcription. Use upstream
-  defaults, hand combinations and checks. Ask when inputs are ambiguous.
+  defaults, hand combinations and checks. Ask only when the request is ambiguous.
 - Approved arrangement to video → make-video. Do not publish.
 - For revision or approval recover the original Skill from notes.md first.
+
+Use this routing contract after resolving revision Dispatch and any explicit
+cover request. Mode `default` means the canonical Skill's existing default.
+
+| Request | Workflow | Mode |
+|---|---|---|
+| audio-or-url | prepare-song | default |
+| explicit-cover | arrange-cover | default |
+| sung-both-hands-playable | arrange-transcription | playable |
+| sung-full | arrange-transcription | full |
+| sung-default | arrange-vocal | default |
+| instrumental-or-transcription | arrange-transcription | default |
+| approved-video | make-video | default |
 
 For arrangements follow arranging/main-session.md. Bind Agent tool and
 pianoize:arranger to a separate native spawn_agent with fresh context

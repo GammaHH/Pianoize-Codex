@@ -18,3 +18,11 @@
 原始 Full/Playable、旋律和和聲檢查未改動，模型、CLI 介面及五份上游 Skill 保留。沒有 skip/xfail 新增或依賴鎖檔變更。測試替身的副檔名探索不能作為真實 Windows exe 啟動成功的證據。
 
 完整測試證據、略過原因與重現命令見 [REGRESSION_REPORT](REGRESSION_REPORT.md)。真實 CUDA 與 DLL 仍待 Phase 4 授權，配置建議見 [交接](PHASE_3_HANDOFF.md)。
+
+## 審查補註
+
+P3-W01 的 PYTHONIOENCODING=utf-8 是刻意的跨平台 worker 行為變更。_run 在 Windows 與 POSIX 都強制 Python 子程序輸出 UTF-8，以符合既有 UTF-8 讀取與日誌。_call 的編碼分支則只在 Windows 改為 UTF-8；POSIX _call 保留原行為。不能將整項變更描述為僅影響 Windows。
+
+P3-W02 的 Windows 建議命令以 PowerShell 為準。單引號與內含單引號加倍是 PowerShell 規則，不保證適用 cmd.exe。真實 EXE、模型 worker、FFmpeg／Chrome 與完整取消仍有未驗限制。
+
+最新失敗分類經 Duet 審查更新為 64／29／4，取代本文件開頭的歷史 58／29／10 分組，詳見 PHASE_3_REVIEW_DISPOSITION.md 和 CSV。Duet 已完成舊快照 Linux 回歸；本機 POSIX 執行仍 NOT RUN，本輪新修改亦尚未完整回歸。

@@ -10,6 +10,16 @@
 使用技能選單中的 `pianoize:pianoize`，或明確要求讀取該 Skill。
 入口可分流至原有的歌曲準備、人聲編曲、器樂轉錄、翻奏編曲與影片流程。
 編曲需要可用的原生子代理，請依 Skill 將主會話與 Arranger 分開。
+DOCUMENTED 指官方 Skills 與子代理概念。適配器中的 `spawn_agent`、
+`send_message`、`followup_task`、`fork_turns` 是 2026-12-16–17
+Desktop 會話探測到的工具介面，屬 RUNTIME VERIFIED，沒有穩定公開 API 保證。
+Duet 審查時的官方文件未記載這些精確工具名稱；本 fork 也不沿用上游自動提交或推送規則。
+Windows 提示指令以 PowerShell 為準，不保證可直接貼到 cmd.exe。
+當時 Desktop 套件為 26.1212.4238.0，內附 CLI 回報 0.178.0-alpha.5。
+另測的 npm CLI 0.178.0 僅提供獨立 App Server 探測，不能據此認證它也暴露上述工具。
+具名 Custom Agent 選取為 BLOCKED，完整主會話重啟為 UNVERIFIED。
+版本與測試界線見 [原始探測紀錄](docs/CODEX_RUNTIME_CAPABILITY_PROBE.md)。
+工具不可用時停止派工；既有工作可依檔案恢復機制處理。
 以 `work/<song>/notes.md` 和 `score.txt` 保留狀態，修訂時優先續用原代理，
 失聯時讀取 Dispatch 後派新代理。仍需人工聽審與明確核准。
 

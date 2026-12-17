@@ -39,3 +39,15 @@ D:/Pianoize-Codex，codex/native-integration，HEAD 38d73c18b856c9a030140fe6e37a
 FFmpeg 的 shared DLL 版本、TorchCodec 能否載入、cu130 wheel 的實際 GPU kernel、Chrome/Playwright、FluidSynth 音源授權均需另驗。ffmpeg.exe 或驅動版本不構成成功解碼證據。若必須臨時附加 DLL/PATH，僅在核准的子程序環境設定，不改全域環境。SoundFont 另核查授權，預設 MIT 模型路徑與非商用權重區別保留。
 
 Phase 3 開始時 D: 約 272.5 GB 可用、系統可用 RAM 約 1.2 GB，屬當時快照。大型模型前應重新盤點 RAM 與空間，不預設低顯存模式。尚未下載模型、安裝系統工具、壓測 GPU 或進入 Phase 4。
+
+## 審查修復結案
+
+已讀取使用者提供的五份 Duet 報告，明列的 18 項 Findings 均在 PHASE_3_REVIEW_DISPOSITION.md 記錄處置、證據和理由。P3-C01／C03／C04、W01／W02、A01／A03 已處理；其餘 MINOR／OPTIONAL 保留限制或延期，沒有升格為已驗能力。
+
+本輪起始 HEAD 為已提交的 5e6517b0a35e6a40574f9b6619113f679b08f0be，工作樹乾淨，24 檔變更與 Duet 所述上游基底、檔案集合及修補內容相符。Duet 審的是 ZIP 工作樹，未提供逐檔雜湊與原始 ZIP，逐位元組一致性 UNVERIFIED。既有成果均保留，沒有覆蓋後續其他寫入者內容。
+
+CSV 現為 64／29／4，Fix 可含多重修正，Linux SIGHUP 模擬與 Windows 實際 traceback 明確區別。四項 UNKNOWN 尚未二分定位。最新針對性測試為 43 passed，完整記錄 work/review-closure-20261217-224801/。完整回歸本輪 NOT RUN，由使用者手動執行 REGRESSION_REPORT.md 的 PowerShell 腳本。
+
+Duet 的舊快照 POSIX 結果為 987 passed、5 skipped、2 deselected，Viewer 59/59，屬外部獨立證據，不是本機重跑，也不是本輪新修改的驗收。前文的 POSIX NOT RUN 專指本機歷史執行。
+
+本輪尚未提交，沒有 Push／Merge／發布，停止於 Phase 3 審查修復節點。Custom Agent、完整 Session Restart、真實 EXE、Windows 關閉視窗、非 ASCII 管線及完整音訊／影片的未驗限制仍保留。Phase 4 未啟動。

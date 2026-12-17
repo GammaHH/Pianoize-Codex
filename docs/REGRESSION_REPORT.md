@@ -59,3 +59,11 @@ Get-Content "$evidence/viewer.out" -Tail 8
 ```
 
 97 項初始失敗逐項見 [分類表](PHASE_3_FAILURE_CLASSIFICATION.csv)。10 項保留 Unresolved 的根因，不以全套通過代替獨立歸因。沒有觀察到額外已確認的上游音樂引擎缺陷。
+
+## Duet 審查後更新
+
+五份獨立審查已讀，處置見 PHASE_3_REVIEW_DISPOSITION.md。最新分類為 64 項可由 SIGHUP 缺失重現、29 項平台假設、4 項 UNKNOWN。上文 58／29／10 是原始歷史分類。Linux 模擬可重現不表示 Windows 沒有其他共同原因；CSV 現含 Fix 與 Evidence。
+
+本輪 Adapter 路由與靜態測試已修改，43 個針對性案例通過；完整回歸 NOT RUN。上文的 988／4／2 與 Viewer 59/59 不認證本輪新修改。外部 POSIX 報告對舊審查快照記錄 987／5／2 與 Viewer 59/59，屬 Duet 的獨立執行。
+
+手動完整回歸請使用本文件的 PowerShell 腳本，產生新的時間戳目錄。未取得新完整結果前，不標新工作樹的完整驗收 PASS。
