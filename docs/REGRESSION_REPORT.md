@@ -1,9 +1,5 @@
 # Phase 3 回歸報告
 
-下文 NOT RUN 為修訂當時狀態。文件更新前 c54a0d4 的 Python 回歸已通過，998 passed、4 skipped、2 deselected，49.28 秒，Completed=True Exit=0。Viewer 於 5e6517b 留有 59 passed、0 failed、Exit=0，缺獨立程序完成紀錄；已於 2026-12-18 在 c54a0d4 以 npm test（cmd.exe /d /s /c，Start-Process -Wait -PassThru）重跑，見 work/phase3-viewer-final-20261218-150610/：StartTime 15:06:11.030、EndTime 15:06:11.497（+08:00），Completed=True，實際 Exit=0，59 tests、59 pass、0 fail、0 skipped，viewer.err 為空，29/29 SHA256 與舊批次相符，執行前後 Git status 相同（M HANDOFF、M REGRESSION_REPORT、?? PHASE_3_CLOSURE）。Phase 3 結案。三次 Python 紀錄、跨版本雜湊與限制見[結案核對](PHASE_3_CLOSURE.md)。
-
-下文 NOT RUN 為修訂當時狀態。文件更新前 c54a0d4 的 Python 回歸已通過，998 passed、4 skipped、2 deselected，49.28 秒，Completed=True Exit=0。Viewer 在 5e6517b 留有 59 passed、0 failed、Exit=0，缺獨立程序完成紀錄。整體結案暫停。三次 Python 紀錄、跨版本雜湊與限制見[結案核對](PHASE_3_CLOSURE.md)。
-
 2026-12-17 恢復時沿用有效證據。HEAD 38d73c18b856c9a030140fe6e37a84cae580ddd4，codex/native-integration。先前未提交改動均為同一任務所有，未重設。這些測試認證的是未提交工作樹，不是乾淨 HEAD。
 
 | 階段 | Python | Viewer |
