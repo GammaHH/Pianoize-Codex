@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -172,6 +173,14 @@ Echo = Callable[[str], None]
 
 class TsumugiError(Exception):
     pass
+
+
+class CleanupUnconfirmed(TsumugiError):
+    """The caller must keep the scratch directory until the writers are known to be gone."""
+
+    def __init__(self, reason, interrupted):
+        super().__init__(f"cannot confirm model cleanup: {reason}")
+        self.interrupted = interrupted
 
 
 def _cache_root() -> Path:
@@ -490,20 +499,27 @@ def _run(
     quotes the output's last exception line, else its last line, and names the log."""
     error = last = ""
     # Line-buffered, so `tail -f` follows the run.
-    with log.open("a" if append else "w", encoding="utf-8", buffering=1) as out:
+    with ExitStack() as owner:
+        out = owner.enter_context(log.open("a" if append else "w", encoding="utf-8", buffering=1))
         try:
             # Unbuffered, or a Python child's piped output reaches the log in blocks. Text mode
             # reads universal newlines, so a progress bar's carriage-return redraws come as lines.
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                env={**env, "PYTHONUNBUFFERED": "1"},
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
+            env = {**env, "PYTHONUNBUFFERED": "1"}
+            if os.name == "nt":
+                from . import _winjob
+
+                proc = _winjob.launch(owner, argv, cwd, env)
+            else:
+                proc = subprocess.Popen(
+                    argv,
+                    cwd=cwd,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
         except OSError as exc:
             raise TsumugiError(f"cannot run {argv[0]}: {exc}") from exc
         # The one pipe is read to its end before the wait, so the child never blocks on it.
@@ -518,12 +534,15 @@ def _run(
                 if _ERROR_LINE.match(text):
                     error = text
             code = proc.wait()
-        except BaseException:
-            # Waited for, so the caller removes its scratch directory, where the child writes,
-            # only once the child is gone; a child that the Ctrl-C it also received has already
-            # ended makes both calls no-ops.
+        except CleanupUnconfirmed:
+            raise
+        except BaseException as exc:
+            # On Windows terminate already performs the bounded writer barrier.
             proc.terminate()
-            proc.wait()
+            if os.name != "nt":
+                proc.wait()
+            if os.name == "nt" and isinstance(exc, OSError):
+                raise TsumugiError(f"model step failed: {exc}") from exc
             raise
         finally:
             proc.stdout.close()
