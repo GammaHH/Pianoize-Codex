@@ -7,6 +7,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -28,6 +29,23 @@ _COVER_HELP = (
     "Also generate the piano cover with tsumugi-piano-cover, for arrange-cover; its weights are "
     "CC BY-NC 4.0, so what is made from them is non-commercial."
 )
+
+
+@contextmanager
+def _scratch(out_dir: Path):
+    # Disable the finalizer as well as automatic cleanup on an uncertain exit.
+    directory = tempfile.TemporaryDirectory(dir=out_dir, prefix=".prepare-", delete=False)
+    keep = False
+    try:
+        yield Path(directory.name)
+    except tsumugi.CleanupUnconfirmed as exc:
+        keep = True
+        prefix = "interrupted; " if exc.interrupted else ""
+        typer.echo(f"error: {prefix}{exc}; retained scratch: {directory.name}", err=True)
+        raise typer.Exit(130 if exc.interrupted else 1) from exc
+    finally:
+        if not keep:
+            directory.cleanup()
 
 
 @app.command()
@@ -313,9 +331,7 @@ def prepare(
         )
     _check_terms(transcription, source, sheetsage)
     try:
-        # The tools write here, and a failed or stopped step leaves nothing behind.
-        with tempfile.TemporaryDirectory(dir=out_dir, prefix=".prepare-") as tmp:
-            scratch = Path(tmp)
+        with _scratch(out_dir) as scratch:
             if not _reusing(wav):
                 _decode(audio, wav)
             # A source.mid already made never looks for its transcription, so a directory from
