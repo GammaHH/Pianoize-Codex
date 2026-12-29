@@ -10,13 +10,19 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows jobs")
 
 
 @pytest.mark.parametrize("fault", [
-    "N1", "N2", "N3", "N4", "N5", "N6", "N7-timeout", "N7-failed", "N9-port", "N9-query",
+    "N1", "N2", "N3", "N4", "N5", "N5-events", "N6", "N7-timeout", "N7-failed", "N9-port", "N9-query",
 ])
 def test_missing_proof(fault, tmp_path, monkeypatch, capsys):
     import typer
 
     from pianoize import _winjob as j
     from pianoize import prepare_cli, tsumugi
+
+    if fault == "N5-events":
+        # Isolate the foreign-handle guard. A snapshot after EXIT can otherwise
+        # hide its removal by counting the same PID again in a faulty ledger.
+        monkeypatch.setattr(j, "_remember", lambda w: None)
+        fault = "N5"
 
     notify, pin, stop = j._notify, j._pin, j._stop
     opened = j._winapi.OpenProcess
@@ -73,7 +79,12 @@ def test_missing_proof(fault, tmp_path, monkeypatch, capsys):
                 m.setattr(j._winapi, "WaitForSingleObject", wait)
             if fault.startswith("N9"):
                 m.setattr(j, "_event" if fault == "N9-port" else "_query", reject)
-            stop(w)
+            try:
+                stop(w)
+            finally:
+                if fault == "N5":
+                    # An overcount must not mask loss of the external-handle guard.
+                    assert w.seen == 2
 
     monkeypatch.setattr(j, "_stop", finish)
     monkeypatch.setattr(j, "_notify", event)
@@ -187,3 +198,68 @@ def test_interrupted_batch_replays_unfinished_entry(monkeypatch):
     j._drain(w)
     assert calls == [21, 21, 22]
     assert w.seen == 2 and w.pending == {21, 22} and w.cursor == 2
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_timeout_does_not_replay_a_previous_batch(monkeypatch, interrupt):
+    from pianoize import _winjob as j
+
+    w = j._Worker(1, j._Process(), None)
+    w.port = 1
+    w.batch[0].message, w.batch[0].pid = 6, 21
+    w.count.value = w.cursor = 1
+
+    def timeout(port, batch, size, count, delay, alertable):
+        count._obj.value = 1  # A failed call need not leave a usable count.
+        j.ct.set_last_error(j._winapi.WAIT_TIMEOUT)
+        if interrupt:
+            raise KeyboardInterrupt
+        return False
+
+    monkeypatch.setattr(j, "_event", timeout)
+    monkeypatch.setattr(j, "_notify", lambda *args: pytest.fail("replayed stale notification"))
+    if interrupt:
+        with pytest.raises(KeyboardInterrupt):
+            j._drain(w)
+        assert w.io_failed
+    else:
+        j._drain(w)
+        j._drain(w)
+        assert not w.io_failed
+    assert w.count.value == 0
+
+
+def test_exit_still_in_snapshot_retries_proof_without_counting_twice(monkeypatch):
+    from pianoize import _winjob as j
+
+    w = j._Worker(1, j._Process(), None)
+    calls = []
+    monkeypatch.setattr(j, "_pin", lambda w, pid, exited: calls.append((pid, exited)))
+    monkeypatch.setattr(j, "_pids", lambda job: [21])
+    j._notify(w, 6, 21)
+    j._notify(w, 7, 21)
+    j._remember(w)
+    assert w.seen == 1 and w.pending == {21} and not w.live
+    assert calls == [(21, False), (21, True), (21, False)]
+    j._notify(w, 6, 21)  # A genuine NEW after EXIT is a distinct use.
+    assert w.seen == 2
+
+
+def test_stop_finishes_interrupted_batch_before_snapshot(monkeypatch):
+    from pianoize import _winjob as j
+
+    w = j._Worker(1, j._Process(), None)
+    w.count.value = 2
+    w.cursor = 1
+    w.batch[1].message, w.batch[1].pid = 7, 21
+    events = []
+    monkeypatch.setattr(j, "_notify", lambda w, msg, pid: events.append((msg, pid)))
+    monkeypatch.setattr(j, "_remember", lambda w: events.append("snapshot"))
+
+    def kill(job, code):
+        raise OSError("stop after snapshot")
+
+    monkeypatch.setattr(j, "_kill", kill)
+    with pytest.raises(OSError, match="stop after snapshot"):
+        j._stop(w)
+    assert events == [(7, 21), "snapshot"] and w.cursor == 2

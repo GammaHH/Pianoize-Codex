@@ -138,7 +138,12 @@ def _remember(worker):
     for pid in _pids(worker.job):
         # An EXIT can precede disappearance from the snapshot. A held handle
         # pins that identity, so this cannot be a new use of the PID.
-        if pid not in worker.members:
+        if pid in worker.members:
+            continue
+        if pid in worker.pending:
+            # Retry proof without treating the same exiting process as NEW.
+            _pin(worker, pid, False)
+        else:
             _new(worker, pid)
 
 
@@ -153,25 +158,38 @@ def _notify(w, message, pid):
 def _receive(w, timeout):
     if w.cursor < w.count.value:
         return True
-    # Keep the kernel's count on the worker even if SIGINT fires on return.
+    # Publish only a successful batch. A timeout can report a nonzero
+    # count without writing entries, even if interrupted on return.
     w.count.value = 0
     w.cursor = 0
-    if _event(w.port, w.batch, len(w.batch), ct.byref(w.count), timeout, False):
-        return bool(w.count.value)
+    count = wt.DWORD()
+    try:
+        if _event(w.port, w.batch, len(w.batch), ct.byref(count), timeout, False):
+            w.count.value = count.value
+            return bool(w.count.value)
+    except KeyboardInterrupt:
+        if count.value and not w.count.value:
+            # The call may have dequeued notifications we cannot validate.
+            w.io_failed = True
+        raise
     if ct.get_last_error() != _winapi.WAIT_TIMEOUT:
         w.io_failed = True
         raise ct.WinError(ct.get_last_error())
     return False
 
 
+def _consume(w, deadline):
+    while w.cursor < w.count.value:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("model job notification deadline")
+        entry = w.batch[w.cursor]
+        _notify(w, entry.message, entry.pid)
+        w.cursor += 1
+
+
 def _drain(w, deadline=None):
     while _receive(w, 0):
-        while w.cursor < w.count.value:
-            if deadline is not None and time.monotonic() >= deadline:
-                raise TimeoutError("model job notification deadline")
-            entry = w.batch[w.cursor]
-            _notify(w, entry.message, entry.pid)
-            w.cursor += 1
+        _consume(w, deadline)
         if deadline is None:
             return  # At most one batch per poll while output is streaming.
 
@@ -180,6 +198,8 @@ def _stop(worker):
     deadline = time.monotonic() + _CLEANUP_SECONDS
     try:
         worker.count_root()  # Also covers interruption before connect().
+        # Finish the interrupted batch before observing a later PID snapshot.
+        _consume(worker, deadline)
         _remember(worker)
     finally:
         _check(_kill(worker.job, 1))
