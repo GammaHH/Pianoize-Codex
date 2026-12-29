@@ -3,6 +3,7 @@
 Popen's Windows attribute list supports handle_list but not JOB_LIST. Assigning
 after Popen returns would leave a window in which the parent can die first.
 """
+
 import _winapi
 import ctypes as ct
 import io
@@ -25,8 +26,12 @@ _size = ct.c_size_t
 
 class _Basic(ct.Structure):
     _fields_ = [
-        ("times", ct.c_int64 * 2), ("flags", wt.DWORD), ("working_set", _size * 2),
-        ("limit", wt.DWORD), ("affinity", _size), ("classes", wt.DWORD * 2),
+        ("times", ct.c_int64 * 2),
+        ("flags", wt.DWORD),
+        ("working_set", _size * 2),
+        ("limit", wt.DWORD),
+        ("affinity", _size),
+        ("classes", wt.DWORD * 2),
     ]
 
 
@@ -35,15 +40,27 @@ class _Limits(ct.Structure):
 
 
 class _Accounting(ct.Structure):
-    _fields_ = [("times", ct.c_int64 * 4), ("faults", wt.DWORD), ("total", wt.DWORD),
-                ("active", wt.DWORD), ("terminated", wt.DWORD)]
+    _fields_ = [
+        ("times", ct.c_int64 * 4),
+        ("faults", wt.DWORD),
+        ("total", wt.DWORD),
+        ("active", wt.DWORD),
+        ("terminated", wt.DWORD),
+    ]
 
 
 class _Startup(ct.Structure):
     _fields_ = [
-        ("cb", wt.DWORD), ("strings", _ptr * 3), ("dimensions", wt.DWORD * 7),
-        ("flags", wt.DWORD), ("show", wt.WORD), ("reserved", wt.WORD), ("data", _ptr),
-        ("stdin", wt.HANDLE), ("stdout", wt.HANDLE), ("stderr", wt.HANDLE),
+        ("cb", wt.DWORD),
+        ("strings", _ptr * 3),
+        ("dimensions", wt.DWORD * 7),
+        ("flags", wt.DWORD),
+        ("show", wt.WORD),
+        ("reserved", wt.WORD),
+        ("data", _ptr),
+        ("stdin", wt.HANDLE),
+        ("stdout", wt.HANDLE),
+        ("stderr", wt.HANDLE),
         ("attributes", _ptr),
     ]
 
@@ -63,14 +80,27 @@ _set = _api("SetInformationJobObject", wt.BOOL, wt.HANDLE, ct.c_int, _ptr, wt.DW
 _query = _api("QueryInformationJobObject", wt.BOOL, wt.HANDLE, ct.c_int, _ptr, wt.DWORD, _ptr)
 _belongs = _api("IsProcessInJob", wt.BOOL, wt.HANDLE, wt.HANDLE, ct.POINTER(wt.BOOL))
 _port = _api("CreateIoCompletionPort", wt.HANDLE, wt.HANDLE, wt.HANDLE, _size, wt.DWORD)
-_event = _api("GetQueuedCompletionStatusEx", wt.BOOL, wt.HANDLE, _ptr, wt.DWORD, _ptr,
-              wt.DWORD, wt.BOOL)
+_event = _api(
+    "GetQueuedCompletionStatusEx", wt.BOOL, wt.HANDLE, _ptr, wt.DWORD, _ptr, wt.DWORD, wt.BOOL
+)
 _kill = _api("TerminateJobObject", wt.BOOL, wt.HANDLE, wt.UINT)
 _init = _api("InitializeProcThreadAttributeList", wt.BOOL, _ptr, wt.DWORD, wt.DWORD, _ptr)
 _update = _api("UpdateProcThreadAttribute", wt.BOOL, _ptr, wt.DWORD, _size, _ptr, _size, _ptr, _ptr)
 _delete = _api("DeleteProcThreadAttributeList", None, _ptr)
-_start = _api("CreateProcessW", wt.BOOL, wt.LPCWSTR, wt.LPWSTR, _ptr, _ptr, wt.BOOL,
-              wt.DWORD, _ptr, wt.LPCWSTR, ct.POINTER(_Startup), ct.POINTER(_Process))
+_start = _api(
+    "CreateProcessW",
+    wt.BOOL,
+    wt.LPCWSTR,
+    wt.LPWSTR,
+    _ptr,
+    _ptr,
+    wt.BOOL,
+    wt.DWORD,
+    _ptr,
+    wt.LPCWSTR,
+    ct.POINTER(_Startup),
+    ct.POINTER(_Process),
+)
 _HANDLE_LIST, _JOB_LIST = 0x20002, 0x2000D
 _CLEANUP_SECONDS = 5
 
@@ -391,9 +421,14 @@ def launch(owner: ExitStack, argv, cwd, env):
         jobs = (wt.HANDLE * 1)(job)
         for key, data in ((_HANDLE_LIST, handles), (_JOB_LIST, jobs)):
             _check(_update(attrs, 0, key, data, ct.sizeof(data), None, None))
-        startup = _Startup(cb=ct.sizeof(_Startup), flags=subprocess.STARTF_USESTDHANDLES,
-                           stdin=handles[0], stdout=handles[1], stderr=handles[1],
-                           attributes=ct.addressof(attrs))
+        startup = _Startup(
+            cb=ct.sizeof(_Startup),
+            flags=subprocess.STARTF_USESTDHANDLES,
+            stdin=handles[0],
+            stdout=handles[1],
+            stderr=handles[1],
+            attributes=ct.addressof(attrs),
+        )
         command = subprocess.list2cmdline(argv)
         if "\0" in command or "\0" in os.fspath(cwd):
             raise ValueError("embedded null character")
@@ -404,7 +439,19 @@ def launch(owner: ExitStack, argv, cwd, env):
             entries.append(f"{key}={env[key]}\0")
         block = ct.create_unicode_buffer("".join(entries))
         # EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT. No uncontained retry.
-        _check(_start(os.fspath(argv[0]), ct.create_unicode_buffer(command), None, None, True,
-                      0x80400, block, os.fspath(cwd), ct.byref(startup), ct.byref(info)))
+        _check(
+            _start(
+                os.fspath(argv[0]),
+                ct.create_unicode_buffer(command),
+                None,
+                None,
+                True,
+                0x80400,
+                block,
+                os.fspath(cwd),
+                ct.byref(startup),
+                ct.byref(info),
+            )
+        )
     worker.connect(pipe)
     return worker

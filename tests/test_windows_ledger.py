@@ -1,4 +1,5 @@
 """Windows job accounting through the actual scratch owner."""
+
 import os
 import subprocess
 import sys
@@ -9,10 +10,22 @@ import pytest
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows jobs")
 
 
-@pytest.mark.parametrize("fault", [
-    "N1", "N2", "N3", "N4", "N5", "N5-events", "N6", "N7-timeout", "N7-failed", "N9-port",
-    "N9-query",
-])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "N1",
+        "N2",
+        "N3",
+        "N4",
+        "N5",
+        "N5-events",
+        "N6",
+        "N7-timeout",
+        "N7-failed",
+        "N9-port",
+        "N9-query",
+    ],
+)
 def test_missing_proof(fault, tmp_path, monkeypatch, capsys):
     import typer
 
@@ -104,8 +117,14 @@ def test_missing_proof(fault, tmp_path, monkeypatch, capsys):
         with pytest.raises(typer.Exit) as exc, prepare_cli._scratch(tmp_path) as scratch:
             marker = scratch / "sentinel"
             marker.write_text("intact")
-            tsumugi._run("fake", "step", [sys._base_executable, "-I", "-c", code],
-                         tmp_path / "log", tmp_path, os.environ)
+            tsumugi._run(
+                "fake",
+                "step",
+                [sys._base_executable, "-I", "-c", code],
+                tmp_path / "log",
+                tmp_path,
+                os.environ,
+            )
             if fault == "N4":
                 raise typer.Exit(0)
         assert injected
@@ -170,8 +189,14 @@ finally:
 """
     cmd = os.path.join(os.environ["SYSTEMROOT"], "System32", "cmd.exe")
     with prepare_cli._scratch(tmp_path) as scratch:
-        tsumugi._run("fake", "step", [sys._base_executable, "-I", "-c", code, mode, cmd],
-                     tmp_path / "log", tmp_path, os.environ)
+        tsumugi._run(
+            "fake",
+            "step",
+            [sys._base_executable, "-I", "-c", code, mode, cmd],
+            tmp_path / "log",
+            tmp_path,
+            os.environ,
+        )
     assert not scratch.exists()
     if mode == "delayed":
         assert gone[0] > 0

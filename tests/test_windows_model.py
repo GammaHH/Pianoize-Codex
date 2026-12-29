@@ -1,4 +1,5 @@
 """Exercise the real model runner with synthetic, silent processes. Never signal pytest."""
+
 import os
 import subprocess
 import sys
@@ -91,8 +92,17 @@ while not Path('finish').exists() and time.monotonic() < until:
 
 
 @pytest.mark.parametrize(
-    "mode", ["creating", "kill-creating", "forced", "cancel", "finish",
-             "venv-finish", "venv-cancel", "venv-forced"]
+    "mode",
+    [
+        "creating",
+        "kill-creating",
+        "forced",
+        "cancel",
+        "finish",
+        "venv-finish",
+        "venv-cancel",
+        "venv-forced",
+    ],
 )
 def test_model_tree(tmp_path, mode):
     import _winapi as w
@@ -103,13 +113,22 @@ def test_model_tree(tmp_path, mode):
     interpreter = sys.executable if mode.startswith("venv-") else sys._base_executable
     handles = []
     proc = subprocess.Popen(
-        [sys._base_executable, "-I", "-c", SUPERVISOR, json.dumps(sys.path), mode,
-         str(os.getpid()), "import time;time.sleep(40)" if mode.endswith("creating") else WORKER,
-         interpreter],
-        cwd=tmp_path, stdin=subprocess.DEVNULL,
+        [
+            sys._base_executable,
+            "-I",
+            "-c",
+            SUPERVISOR,
+            json.dumps(sys.path),
+            mode,
+            str(os.getpid()),
+            "import time;time.sleep(40)" if mode.endswith("creating") else WORKER,
+            interpreter,
+        ],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
     )
     try:
-        for name in (["worker"] if mode.endswith("creating") else ["worker", "actual", "grand"]):
+        for name in ["worker"] if mode.endswith("creating") else ["worker", "actual", "grand"]:
             path = tmp_path / name
             deadline = time.monotonic() + 15
             while not path.exists():
@@ -163,8 +182,14 @@ def test_job_attribute_failure_never_retries_uncontained(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_winjob, "_update", reject)
     with pytest.raises(tsumugi.TsumugiError, match="job rejected"):
-        tsumugi._run("fake", "step", [sys.executable, "-c", "open('ran', 'w').close()"],
-                     tmp_path / "log", tmp_path, os.environ)
+        tsumugi._run(
+            "fake",
+            "step",
+            [sys.executable, "-c", "open('ran', 'w').close()"],
+            tmp_path / "log",
+            tmp_path,
+            os.environ,
+        )
     assert not (tmp_path / "ran").exists()
 
 
@@ -186,8 +211,9 @@ def test_job_timeout_is_bounded_and_reported_once(tmp_path, monkeypatch):
     monkeypatch.setattr(j, "_query", always_active)
     monkeypatch.setattr(j, "_CLEANUP_SECONDS", 0)
     with pytest.raises(tsumugi.TsumugiError, match="model job still active"):
-        tsumugi._run("fake", "step", [sys.executable, "-c", "pass"],
-                     tmp_path / "log", tmp_path, os.environ)
+        tsumugi._run(
+            "fake", "step", [sys.executable, "-c", "pass"], tmp_path / "log", tmp_path, os.environ
+        )
     assert queries == [1]
 
 
@@ -208,8 +234,14 @@ def test_pipe_drain_has_a_deadline(tmp_path, monkeypatch):
     monkeypatch.setattr(j, "_CLEANUP_SECONDS", 1)
     try:
         with pytest.raises(tsumugi.TsumugiError, match="output pipe still open"):
-            tsumugi._run("fake", "step", [sys.executable, "-c", "pass"],
-                         tmp_path / "log", tmp_path, os.environ)
+            tsumugi._run(
+                "fake",
+                "step",
+                [sys.executable, "-c", "pass"],
+                tmp_path / "log",
+                tmp_path,
+                os.environ,
+            )
     finally:
         for fd in copies:
             os.close(fd)

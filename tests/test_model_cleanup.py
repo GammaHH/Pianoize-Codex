@@ -1,4 +1,5 @@
 """Windows model cleanup must prove ownership before handing scratch back."""
+
 import os
 import subprocess
 import sys
@@ -90,8 +91,14 @@ def test_scratch_ownership(tmp_path, monkeypatch, capsys, moment):
     with pytest.raises(expected) as exc, prepare_cli._scratch(tmp_path) as scratch:
         marker = scratch / "preserve"
         marker.write_text("intact")
-        tsumugi._run("fake", "step", [sys._base_executable, "-I", "-c", code],
-                     tmp_path / "log", tmp_path, os.environ)
+        tsumugi._run(
+            "fake",
+            "step",
+            [sys._base_executable, "-I", "-c", code],
+            tmp_path / "log",
+            tmp_path,
+            os.environ,
+        )
     assert signal.getsignal(signal.SIGINT) == original
     assert calls
     if moment == "twice":
@@ -110,8 +117,14 @@ def test_sibling_survives_private_job(tmp_path):
 
     sibling = subprocess.Popen([sys._base_executable, "-I", "-c", "import time;time.sleep(30)"])
     try:
-        tsumugi._run("fake", "step", [sys._base_executable, "-I", "-c", "pass"],
-                     tmp_path / "log", tmp_path, os.environ)
+        tsumugi._run(
+            "fake",
+            "step",
+            [sys._base_executable, "-I", "-c", "pass"],
+            tmp_path / "log",
+            tmp_path,
+            os.environ,
+        )
         assert sibling.poll() is None
     finally:
         sibling.kill()
@@ -163,7 +176,11 @@ else:
 """
     result = subprocess.run(
         [sys._base_executable, "-I", "-c", host, json.dumps(sys.path), policy],
-        cwd=tmp_path, capture_output=True, text=True, errors="replace", timeout=15,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=15,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     print(policy, result.stdout)
