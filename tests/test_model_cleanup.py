@@ -163,7 +163,7 @@ else:
 """
     result = subprocess.run(
         [sys._base_executable, "-I", "-c", host, json.dumps(sys.path), policy],
-        cwd=tmp_path, capture_output=True, text=True, timeout=15,
+        cwd=tmp_path, capture_output=True, text=True, errors="replace", timeout=15,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     print(policy, result.stdout)

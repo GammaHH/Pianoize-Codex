@@ -10,7 +10,8 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows jobs")
 
 
 @pytest.mark.parametrize("fault", [
-    "N1", "N2", "N3", "N4", "N5", "N5-events", "N6", "N7-timeout", "N7-failed", "N9-port", "N9-query",
+    "N1", "N2", "N3", "N4", "N5", "N5-events", "N6", "N7-timeout", "N7-failed", "N9-port",
+    "N9-query",
 ])
 def test_missing_proof(fault, tmp_path, monkeypatch, capsys):
     import typer
@@ -218,15 +219,92 @@ def test_timeout_does_not_replay_a_previous_batch(monkeypatch, interrupt):
 
     monkeypatch.setattr(j, "_event", timeout)
     monkeypatch.setattr(j, "_notify", lambda *args: pytest.fail("replayed stale notification"))
-    if interrupt:
-        with pytest.raises(KeyboardInterrupt):
+    for _ in range(2):
+        if interrupt:
+            with pytest.raises(KeyboardInterrupt):
+                j._drain(w)
+        else:
             j._drain(w)
-        assert w.io_failed
-    else:
+    # A timeout removes nothing, so an interrupted one leaves the ledger complete.
+    assert not w.io_failed and w.count.value == 0
+
+
+@pytest.mark.parametrize("error", [0, 5])
+def test_interrupt_keeps_a_batch_only_from_a_successful_call(monkeypatch, error):
+    from pianoize import _winjob as j
+
+    w = j._Worker(1, j._Process(), None)
+    w.port = 1
+    j.ct.set_last_error(6)  # Left over from an earlier call.
+    seen = []
+
+    def interrupted(port, batch, size, count, delay, alertable):
+        if error:
+            j.ct.set_last_error(error)
+        else:
+            w.batch[0].message, w.batch[0].pid = 7, 21
+        count._obj.value = 1
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(j, "_event", interrupted)
+    monkeypatch.setattr(j, "_notify", lambda w, msg, pid: seen.append((msg, pid)))
+    with pytest.raises(KeyboardInterrupt):
         j._drain(w)
-        j._drain(w)
-        assert not w.io_failed
-    assert w.count.value == 0
+    j._consume(w, None)
+    assert seen == ([] if error else [(7, 21)])
+    assert w.io_failed == bool(error)
+
+
+def test_snapshot_never_counts(monkeypatch):
+    from pianoize import _winjob as j
+
+    info = j._Process()
+    info.process, info.pid = 302, 20
+    w = j._Worker(1, info, None)
+    w.count_root()
+
+    def pin(w, pid, exited):
+        if exited:
+            w.pending.discard(pid)  # OpenProcess said 87 after EXIT.
+
+    monkeypatch.setattr(j, "_pin", pin)
+    monkeypatch.setattr(j, "_pids", lambda job: [20, 21])
+    j._remember(w)  # Listed before its NEW is read.
+    assert w.seen == 1 and w.pending == {21}
+    j._notify(w, 6, 21)
+    j._notify(w, 7, 21)
+    assert w.seen == 2 and not w.pending
+    j._remember(w)  # Still listed after its exit was proven.
+    assert w.seen == 2 and w.pending == {21}
+
+
+def test_stale_listing_cannot_hide_a_lost_notification(monkeypatch):
+    from pianoize import _winjob as j
+
+    info = j._Process()
+    info.process, info.pid = 302, 20
+    w = j._Worker(1, info, None)
+    w.count_root()
+
+    def missing(access, inherit, pid):
+        raise j.ct.WinError(87)
+
+    def empty(job, kind, data, size, needed):
+        stats = j.ct.cast(data, j.ct.POINTER(j._Accounting)).contents
+        stats.total, stats.active = 3, 0  # The root, 21, and one whose NEW was lost.
+        return True
+
+    monkeypatch.setattr(j._winapi, "OpenProcess", missing)
+    monkeypatch.setattr(j._winapi, "WaitForSingleObject", lambda handle, timeout: 0)
+    monkeypatch.setattr(j, "_pids", lambda job: [20, 21])
+    monkeypatch.setattr(j, "_kill", lambda job, code: True)
+    monkeypatch.setattr(j, "_query", empty)
+    monkeypatch.setattr(j, "_receive", lambda w, timeout: False)
+    j._notify(w, 6, 21)
+    j._notify(w, 7, 21)
+    assert not w.pending
+    with pytest.raises(OSError, match="missing 1, unproven 0"):
+        j._stop(w)
 
 
 def test_exit_still_in_snapshot_retries_proof_without_counting_twice(monkeypatch):

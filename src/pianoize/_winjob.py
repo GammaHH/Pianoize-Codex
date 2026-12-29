@@ -136,15 +136,12 @@ def _new(w, pid):
 
 def _remember(worker):
     for pid in _pids(worker.job):
-        # An EXIT can precede disappearance from the snapshot. A held handle
-        # pins that identity, so this cannot be a new use of the PID.
-        if pid in worker.members:
-            continue
-        if pid in worker.pending:
-            # Retry proof without treating the same exiting process as NEW.
+        # A listed PID needs proof, but only its NEW notification counts it. The
+        # list may still show a member after EXIT, even one already proven gone,
+        # so counting here could hide a notification that was never delivered.
+        if pid != worker.info.pid and pid not in worker.members:
+            worker.pending.add(pid)
             _pin(worker, pid, False)
-        else:
-            _new(worker, pid)
 
 
 def _notify(w, message, pid):
@@ -163,12 +160,17 @@ def _receive(w, timeout):
     w.count.value = 0
     w.cursor = 0
     count = wt.DWORD()
+    ct.set_last_error(0)
     try:
         if _event(w.port, w.batch, len(w.batch), ct.byref(count), timeout, False):
             w.count.value = count.value
             return bool(w.count.value)
     except KeyboardInterrupt:
-        if count.value and not w.count.value:
+        # The return value is lost, but a failed call always sets an error.
+        error = ct.get_last_error()
+        if not error:
+            w.count.value = count.value
+        elif error != _winapi.WAIT_TIMEOUT:
             # The call may have dequeued notifications we cannot validate.
             w.io_failed = True
         raise

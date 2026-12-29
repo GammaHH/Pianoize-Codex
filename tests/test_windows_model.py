@@ -59,7 +59,7 @@ if mode in ('cancel','venv-cancel'):
 
 try:
     with prepare_cli._scratch(cwd) as scratch:
-        Path('scratch').write_text(str(scratch))
+        Path('scratch').write_text(str(scratch), encoding='utf-8')
         argv = [sys.argv[5], '-I', '-c', sys.argv[4], sys.argv[3], '測試 目錄']
         tsumugi._run('fake', 'step', argv,
                      cwd / 'model.log', cwd, dict(os.environ, PROBE='測試 目錄'))
@@ -134,7 +134,7 @@ def test_model_tree(tmp_path, mode):
             assert proc.wait(10) == (0 if mode == "finish" else 130)
         for handle in handles:
             assert w.WaitForSingleObject(handle, 5000) == 0
-        scratch = Path((tmp_path / "scratch").read_text())
+        scratch = Path((tmp_path / "scratch").read_text(encoding="utf-8"))
         assert scratch.exists() == (mode in ("forced", "kill-creating"))
         if mode == "finish":
             assert (tmp_path / "model.log").read_text() == "ready\n"
