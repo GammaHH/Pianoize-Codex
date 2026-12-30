@@ -289,6 +289,19 @@ def fake_python(tmp_path, monkeypatch, fake_scripts) -> FakePython:
     FAKE_TABLE_FRAMES frames, written with write_stem_table, to --out; with a file `no-table`
     beside the calls log it exits 0 without writing it."""
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
+    if os.name == "nt":
+        from pianoize import _winjob
+
+        launch = _winjob.launch
+
+        def launch_script(owner, argv, cwd, env):
+            script = Path(argv[0])
+            assert script.is_absolute() and script.resolve().is_relative_to(tmp_path.resolve())
+            if script.is_file():
+                argv = [sys.executable, "-I", *argv]
+            return launch(owner, argv, cwd, env)
+
+        monkeypatch.setattr(_winjob, "launch", launch_script)
     log = tmp_path / "calls.jsonl"
     table = write_stem_table(tmp_path / "fake-stems.npz", FAKE_TABLE_FRAMES)
     script = tmp_path / "fake-python"
@@ -428,7 +441,12 @@ def interrupt_after_started(monkeypatch) -> list[subprocess.Popen]:
     """Wraps subprocess.Popen so that reading a child's stdout raises KeyboardInterrupt right
     after its "started" line: the interrupt lands where a Ctrl-C does, in the copy loop with the
     child running, and no timing is assumed. Returns the processes started, in order."""
-    real_popen = subprocess.Popen
+    module, name = subprocess, "Popen"
+    if os.name == "nt":
+        from pianoize import _winjob
+
+        module, name = _winjob, "launch"
+    real_popen = getattr(module, name)
     started = []
 
     def popen(*args, **kwargs):
@@ -446,7 +464,7 @@ def interrupt_after_started(monkeypatch) -> list[subprocess.Popen]:
         started.append(proc)
         return proc
 
-    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(module, name, popen)
     return started
 
 
