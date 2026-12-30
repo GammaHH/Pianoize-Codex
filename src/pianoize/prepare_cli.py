@@ -35,16 +35,28 @@ _COVER_HELP = (
 def _scratch(out_dir: Path):
     # Disable the finalizer as well as automatic cleanup on an uncertain exit.
     directory = tempfile.TemporaryDirectory(dir=out_dir, prefix=".prepare-", delete=False)
-    keep = False
+    failures: list[tsumugi.CleanupUnconfirmed] = []
+    token = tsumugi.cleanup_failures.set(failures)
     try:
         yield Path(directory.name)
-    except tsumugi.CleanupUnconfirmed as exc:
-        keep = True
-        prefix = "interrupted; " if exc.interrupted else ""
-        typer.echo(f"error: {prefix}{exc}; retained scratch: {directory.name}", err=True)
-        raise typer.Exit(130 if exc.interrupted else 1) from exc
+    except BaseException as exc:
+        if not failures and isinstance(exc, tsumugi.CleanupUnconfirmed):
+            failures.append(exc)
+        if not failures:
+            raise
+        failure = failures[0]
+        if exc is not failure and exc.__context__ is None:
+            exc.__context__ = failure
+        interrupted = failure.interrupted or isinstance(exc, KeyboardInterrupt)
+        prefix = "interrupted; " if interrupted else ""
+        detail = "" if failure is exc else f"; followed by {type(exc).__name__}: {exc}"
+        typer.echo(
+            f"error: {prefix}{failure}{detail}; retained scratch: {directory.name}", err=True
+        )
+        raise typer.Exit(130 if interrupted else 1) from exc
     finally:
-        if not keep:
+        tsumugi.cleanup_failures.reset(token)
+        if not failures:
             directory.cleanup()
 
 

@@ -10,6 +10,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -181,6 +182,15 @@ class CleanupUnconfirmed(TsumugiError):
     def __init__(self, reason, interrupted):
         super().__init__(f"cannot confirm model cleanup: {reason}")
         self.interrupted = interrupted
+        # ExitStack can lose the exception chain if a later callback also raises.
+        failures = cleanup_failures.get()
+        if failures is not None:
+            failures.append(self)
+
+
+cleanup_failures: ContextVar[list[CleanupUnconfirmed] | None] = ContextVar(
+    "cleanup_failures", default=None
+)
 
 
 def _cache_root() -> Path:
